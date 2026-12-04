@@ -29,12 +29,6 @@ py -c "from django.core.management.utils import get_random_secret_key; print(get
 py manage.py migrate
 ```
 
-Якщо треба одразу заповнити базу тестовими даними:
-
-```powershell
-Get-Content seed.py -Encoding UTF8 | py manage.py shell
-```
-
 Після цього запускаємо сервер:
 
 ```powershell
