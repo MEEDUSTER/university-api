@@ -15,6 +15,18 @@ REST API інформаційної системи університету. Ч�
 py -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
+copy .env.example .env
+```
+
+У файлі `.env` замість `change-me` постав свій секретний ключ. Згенерувати його можна так:
+
+```powershell
+py -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Далі міграції:
+
+```powershell
 py manage.py migrate
 ```
 
