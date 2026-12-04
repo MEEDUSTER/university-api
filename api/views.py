@@ -1,7 +1,7 @@
+from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from django.http import Http404
 
 from .models import Department, Teacher, Student, Course, Enrollment
 from .serializers import (
@@ -34,34 +34,28 @@ class BaseDetailView(APIView):
     serializer_class = None
 
     def get_object(self, pk):
-        try:
-            return self.model.objects.get(pk=pk)
-        except self.model.DoesNotExist:
-            raise Http404
+        return get_object_or_404(self.model, pk=pk)
 
     def get(self, request, pk):
-        obj = self.get_object(pk)
-        return Response(self.serializer_class(obj).data)
+        serializer = self.serializer_class(self.get_object(pk))
+        return Response(serializer.data)
 
     def put(self, request, pk):
-        obj = self.get_object(pk)
-        serializer = self.serializer_class(obj, data=request.data)
+        serializer = self.serializer_class(self.get_object(pk), data=request.data)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def patch(self, request, pk):
-        obj = self.get_object(pk)
-        serializer = self.serializer_class(obj, data=request.data, partial=True)
+        serializer = self.serializer_class(self.get_object(pk), data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, pk):
-        obj = self.get_object(pk)
-        obj.delete()
+        self.get_object(pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -100,14 +94,14 @@ class CourseListView(BaseListView):
     serializer_class = CourseSerializer
 
     def get_queryset(self):
-        queryset = self.model.objects.all()
+        courses = Course.objects.select_related('teacher', 'department')
         department = self.request.query_params.get('department')
-        if department:
-            queryset = queryset.filter(department=department)
         search = self.request.query_params.get('search')
+        if department:
+            courses = courses.filter(department_id=department)
         if search:
-            queryset = queryset.filter(name__icontains=search)
-        return queryset
+            courses = courses.filter(name__icontains=search)
+        return courses
 
 
 class CourseDetailView(BaseDetailView):
@@ -127,36 +121,24 @@ class EnrollmentDetailView(BaseDetailView):
 
 class StudentCoursesView(APIView):
     def get(self, request, pk):
-        try:
-            student = Student.objects.get(pk=pk)
-        except Student.DoesNotExist:
-            raise Http404
+        student = get_object_or_404(Student, pk=pk)
         enrollments = student.enrollments.select_related('course')
         return Response(EnrollmentSerializer(enrollments, many=True).data)
 
 
 class TeacherCoursesView(APIView):
     def get(self, request, pk):
-        try:
-            teacher = Teacher.objects.get(pk=pk)
-        except Teacher.DoesNotExist:
-            raise Http404
+        teacher = get_object_or_404(Teacher, pk=pk)
         return Response(CourseSerializer(teacher.courses.all(), many=True).data)
 
 
 class DepartmentTeachersView(APIView):
     def get(self, request, pk):
-        try:
-            department = Department.objects.get(pk=pk)
-        except Department.DoesNotExist:
-            raise Http404
+        department = get_object_or_404(Department, pk=pk)
         return Response(TeacherSerializer(department.teachers.all(), many=True).data)
 
 
 class CourseStudentsView(APIView):
     def get(self, request, pk):
-        try:
-            course = Course.objects.get(pk=pk)
-        except Course.DoesNotExist:
-            raise Http404
+        course = get_object_or_404(Course, pk=pk)
         return Response(StudentSerializer(course.students.all(), many=True).data)
